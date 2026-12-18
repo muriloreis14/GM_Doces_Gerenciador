@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fichas Técnicas - Gestão da Confeitaria</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #fdf8f6; color: #3f2e3e; }
+        .card { background: white; border-radius: 16px; box-shadow: 0 4px 15px rgba(139, 92, 102, 0.08); }
+    </style>
+</head>
+<body class="font-sans pb-16">
+
+    <!-- Cabeçalho -->
+    <header class="bg-pink-600 text-white shadow-md">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="bg-pink-700 hover:bg-pink-800 px-3 py-2 rounded-lg text-sm transition" title="Voltar ao início">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <div>
+                    <h1 class="text-xl font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-book-open"></i> Fichas Técnicas e Insumos
+                    </h1>
+                    <p class="text-pink-100 text-xs">Custos reais + 10% (gás, luz e perdas)</p>
+                </div>
+            </div>
+            <button onclick="carregarDados()" class="bg-pink-700 hover:bg-pink-800 px-3 py-2 rounded-lg text-xs font-medium transition">
+                <i class="fa-solid fa-rotate mr-1"></i> Atualizar
+            </button>
+        </div>
+    </header>
+
+    <!-- Barra de Abas Internas -->
+    <div class="max-w-6xl mx-auto px-4 mt-5 flex gap-2 border-b border-pink-200 pb-3">
+        <button onclick="mudarAba('fichas')" id="tab-fichas" class="px-4 py-2 rounded-lg text-sm font-bold bg-pink-600 text-white transition">
+            🍰 Produtos e Fichas
+        </button>
+        <button onclick="mudarAba('insumos')" id="tab-insumos" class="px-4 py-2 rounded-lg text-sm font-bold bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition">
+            🧂 Insumos e Embalagens
+        </button>
+    </div>
+
+    <main class="max-w-6xl mx-auto px-4 mt-5">
+        <div id="loading" class="text-center py-10 text-pink-600 font-medium hidden">
+            <i class="fa-solid fa-spinner fa-spin mr-2"></i> Sincronizando com o Google Drive...
+        </div>
+
+        <!-- ABA 1: PRODUTOS E FICHAS TÉCNICAS -->
+        <section id="sec-fichas" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Lista de Produtos -->
+            <div class="card p-5 lg:col-span-1">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="font-bold text-gray-700">Meus Doces</h2>
+                    <button onclick="novoProduto()" class="bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                        + Novo Doce
+                    </button>
+                </div>
+                <div id="listaProdutos" class="space-y-2 max-h-[65vh] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Editor de Produto + Ficha Técnica -->
+            <div class="card p-5 lg:col-span-2" id="painelEditor">
+                <p class="text-center text-gray-400 py-16 text-sm">
+                    Selecione um doce ao lado ou clique em <strong>+ Novo Doce</strong> para montar ou editar a ficha técnica.
+                </p>
+            </div>
+        </section>
+
+        <!-- ABA 2: INSUMOS E EMBALAGENS -->
+        <section id="sec-insumos" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Formulário de Insumo -->
+            <div class="card p-5 lg:col-span-1 h-fit">
+                <h2 id="tituloFormInsumo" class="font-bold text-pink-700 mb-4">Cadastrar Insumo</h2>
+                <form id="formInsumo" class="space-y-3">
+                    <input type="hidden" id="ins_id">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nome</label>
+                        <input type="text" id="ins_nome" required placeholder="Ex: Farinha de Trigo" class="w-full border rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Tipo</label>
+                            <select id="ins_tipo" class="w-full border rounded-lg p-2 text-sm bg-gray-50">
+                                <option value="Ingrediente">Ingrediente</option>
+                                <option value="Embalagem">Embalagem</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Unidade</label>
+                            <select id="ins_unidade" class="w-full border rounded-lg p-2 text-sm bg-gray-50">
+                                <option value="g">g (gramas)</option>
+                                <option value="ml">ml (mililitros)</option>
+                                <option value="un">un (unidade)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Custo por unidade base (R$)</label>
+                        <input type="number" step="0.0001" id="ins_custo" required placeholder="Ex: 0.006 (R$ 6 / 1000g)" class="w-full border rounded-lg p-2 text-sm">
+                        <p class="text-[11px] text-gray-400 mt-1">Dica: preço do pacote ÷ quantidade total (ex: 1000g).</p>
+                    </div>
+                    <div class="flex gap-2 pt-2">
+                        <button type="submit" class="flex-1 bg-pink-600 hover:bg-pink-700 text-white font-bold py-2.5 rounded-lg text-sm">
+                            Salvar
+                        </button>
+                        <button type="button" onclick="limparFormInsumo()" class="bg-gray-100 hover:bg-gray-200 text-gray-600 px-3 py-2.5 rounded-lg text-sm">
+                            Limpar
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Tabela de Insumos -->
+            <div class="card p-5 lg:col-span-2 overflow-x-auto">
+                <h2 class="font-bold text-gray-700 mb-4">Insumos e Embalagens Cadastrados</h2>
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b text-xs uppercase text-gray-500">
+                            <th class="py-2 px-2">Nome</th>
+                            <th class="py-2 px-2">Tipo</th>
+                            <th class="py-2 px-2">Un.</th>
+                            <th class="py-2 px-2 text-right">Custo / Un.</th>
+                            <th class="py-2 px-2 text-center">Editar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaInsumos" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // COLE A URL DO SEU APP DA WEB DO APPS SCRIPT ABAIXO:
+        const API_URL = 'COLE_AQUI_SUA_URL_DO_APPS_SCRIPT';
+
+        let insumos = [];
+        let produtos = [];
+        let fichas = [];
+        let produtoAtual = null;
+        let itensFichaEdit = [];
+
+        function moeda(v, casas = 2) {
+            return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas });
+        }
+
+        function setLoading(ativo) {
+            document.getElementById('loading').classList.toggle('hidden', !ativo);
+        }
+
+        function mudarAba(aba) {
+            const isFichas = aba === 'fichas';
+            document.getElementById('sec-fichas').classList.toggle('hidden', !isFichas);
+            document.getElementById('sec-insumos').classList.toggle('hidden', isFichas);
+            document.getElementById('tab-fichas').className = isFichas
+                ? 'px-4 py-2 rounded-lg text-sm font-bold bg-pink-600 text-white transition'
+                : 'px-4 py-2 rounded-lg text-sm font-bold bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition';
+            document.getElementById('tab-insumos').className = !isFichas
+                ? 'px-4 py-2 rounded-lg text-sm font-bold bg-pink-600 text-white transition'
+                : 'px-4 py-2 rounded-lg text-sm font-bold bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition';
+        }
+
+        async function carregarDados() {
+            if (API_URL.includes('COLE_AQUI')) {
+                alert('Configure a variável API_URL no código com o link do seu Google Apps Script.');
+                return;
+            }
+            setLoading(true);
+            try {
+                const res = await fetch(`${API_URL}?action=getAll`);
+                const json = await res.json();
+                if (json.status === 'ok') {
+                    insumos = json.insumos || [];
+                    produtos = json.produtos || [];
+                    fichas = json.fichas || [];
+                    renderInsumos();
+                    renderProdutos();
+                } else {
+                    alert('Erro ao carregar dados: ' + json.mensagem);
+                }
+            } catch (e) {
+                alert('Erro de conexão com o Google Drive.');
+            }
+            setLoading(false);
+        }
+
+        async function postAPI(payload) {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        }
+
+        // ====== INSUMOS ======
+        function renderInsumos() {
+            const tbody = document.getElementById('tabelaInsumos');
+            tbody.innerHTML = insumos.map(ins => `
+                <tr class="hover:bg-pink-50/40">
+                    <td class="py-2.5 px-2 font-medium">${ins.nome}</td>
+                    <td class="py-2.5 px-2 text-xs text-gray-500">${ins.tipo || 'Ingrediente'}</td>
+                    <td class="py-2.5 px-2">${ins.unidade}</td>
+                    <td class="py-2.5 px-2 text-right">${moeda(ins.custo_unitario, 4)}</td>
+                    <td class="py-2.5 px-2 text-center">
+                        <button onclick="editarInsumo('${ins.id_insumo}')" class="text-pink-600 hover:text-pink-800">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function editarInsumo(id) {
+            const ins = insumos.find(i => i.id_insumo === id);
+            if (!ins) return;
+            document.getElementById('tituloFormInsumo').innerText = 'Editar Insumo';
+            document.getElementById('ins_id').value = ins.id_insumo;
+            document.getElementById('ins_nome').value = ins.nome;
+            document.getElementById('ins_tipo').value = ins.tipo || 'Ingrediente';
+            document.getElementById('ins_unidade').value = ins.unidade;
+            document.getElementById('ins_custo').value = ins.custo_unitario;
+        }
+
+        function limparFormInsumo() {
+            document.getElementById('formInsumo').reset();
+            document.getElementById('ins_id').value = '';
+            document.getElementById('tituloFormInsumo').innerText = 'Cadastrar Insumo';
+        }
+
+        document.getElementById('formInsumo').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            setLoading(true);
+            const data = {
+                id_insumo: document.getElementById('ins_id').value || null,
+                nome: document.getElementById('ins_nome').value.trim(),
+                tipo: document.getElementById('ins_tipo').value,
+                unidade: document.getElementById('ins_unidade').value,
+                custo_unitario: parseFloat(document.getElementById('ins_custo').value)
+            };
+            const resp = await postAPI({ action: 'saveInsumo', data });
+            if (resp.status === 'ok') {
+                limparFormInsumo();
+                await carregarDados();
+            } else {
+                alert('Erro ao salvar insumo.');
+                setLoading(false);
+            }
+        });
+
+        // ====== PRODUTOS & FICHAS ======
+        function calcularCustoReceita(idProduto) {
+            const itens = fichas.filter(f => f.id_produto === idProduto);
+            let soma = 0;
+            itens.forEach(it => {
+                const ins = insumos.find(i => i.id_insumo === it.id_insumo);
+                if (ins) soma += Number(ins.custo_unitario) * Number(it.quantidade);
+            });
+            return soma * 1.10; // +10% custos invisíveis
+        }
+
+        function renderProdutos() {
+            const div = document.getElementById('listaProdutos');
+            if (produtos.length === 0) {
+                div.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">Nenhum doce cadastrado ainda.</p>`;
+                return;
+            }
+            div.innerHTML = produtos.map(p => {
+                const custoTotal = calcularCustoReceita(p.id_produto);
+                const custoUn = custoTotal / (Number(p.rendimento_un) || 1);
+                const ativo = produtoAtual && produtoAtual.id_produto === p.id_produto;
+                return `
+                    <button onclick="selecionarProduto('${p.id_produto}')" class="w-full text-left p-3 rounded-xl border transition ${ativo ? 'bg-pink-50 border-pink-400' : 'bg-white border-gray-100 hover:bg-pink-50/40'}">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-sm text-gray-800">${p.nome}</span>
+                            <span class="text-xs font-bold text-pink-600">${moeda(p.preco_venda)}</span>
+                        </div>
+                        <div class="flex justify-between text-[11px] text-gray-500 mt-1">
+                            <span>${p.categoria || 'Doces'}</span>
+                            <span>Custo un.: ${moeda(custoUn)}</span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function novoProduto() {
+            produtoAtual = { id_produto: '', nome: '', categoria: 'Bolos', rendimento_un: 1, preco_venda: 0 };
+            itensFichaEdit = [];
+            renderEditor();
+            renderProdutos();
+        }
+
+        function selecionarProduto(id) {
+            produtoAtual = produtos.find(p => p.id_produto === id);
+            itensFichaEdit = fichas
+                .filter(f => f.id_produto === id)
+                .map(f => ({ id_insumo: f.id_insumo, quantidade: f.quantidade, observacao: f.observacao || '' }));
+            renderEditor();
+            renderProdutos();
+        }
+
+        function adicionarLinhaFicha() {
+            if (insumos.length === 0) {
+                alert('Cadastre pelo menos um insumo na aba "Insumos e Embalagens" primeiro.');
+                return;
+            }
+            itensFichaEdit.push({ id_insumo: insumos[0].id_insumo, quantidade: 1, observacao: '' });
+            renderItensFicha();
+            recalcularResumoEditor();
+        }
+
+        function removerLinhaFicha(idx) {
+            itensFichaEdit.splice(idx, 1);
+            renderItensFicha();
+            recalcularResumoEditor();
+        }
+
+        function renderItensFicha() {
+            const tbody = document.getElementById('corpoFicha');
+            if (!tbody) return;
+            tbody.innerHTML = itensFichaEdit.map((it, idx) => {
+                const ins = insumos.find(i => i.id_insumo === it.id_insumo);
+                const subtotal = ins ? Number(ins.custo_unitario) * Number(it.quantidade || 0) : 0;
+                return `
+                    <tr class="border-b border-gray-100">
+                        <td class="py-2 pr-2">
+                            <select onchange="itensFichaEdit[${idx}].id_insumo = this.value; renderItensFicha(); recalcularResumoEditor();" class="w-full border rounded p-1.5 text-xs bg-white">
+                                ${insumos.map(i => `<option value="${i.id_insumo}" ${i.id_insumo === it.id_insumo ? 'selected' : ''}>${i.nome} (${i.unidade})</option>`).join('')}
+                            </select>
+                        </td>
+                        <td class="py-2 px-1 w-24">
+                            <input type="number" step="0.01" value="${it.quantidade}" oninput="itensFichaEdit[${idx}].quantidade = this.value; recalcularResumoEditor();" class="w-full border rounded p-1.5 text-xs text-right">
+                        </td>
+                        <td class="py-2 px-2 text-right text-xs font-medium text-gray-600 whitespace-nowrap" id="sub_${idx}">
+                            ${moeda(subtotal)}
+                        </td>
+                        <td class="py-2 pl-2 text-center">
+                            <button type="button" onclick="removerLinhaFicha(${idx})" class="text-rose-400 hover:text-rose-600 text-xs">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function recalcularResumoEditor() {
+            let custoPuro = 0;
+            itensFichaEdit.forEach((it, idx) => {
+                const ins = insumos.find(i => i.id_insumo === it.id_insumo);
+                const sub = ins ? Number(ins.custo_unitario) * Number(it.quantidade || 0) : 0;
+                custoPuro += sub;
+                const elSub = document.getElementById(`sub_${idx}`);
+                if (elSub) elSub.innerText = moeda(sub);
+            });
+            const taxaInvisivel = custoPuro * 0.10;
+            const custoTotal = custoPuro + taxaInvisivel;
+            const rendimento = parseFloat(document.getElementById('prd_rend').value) || 1;
+            const custoUnitario = custoTotal / rendimento;
+            const precoVenda = parseFloat(document.getElementById('prd_preco').value) || 0;
+            const lucroUn = precoVenda - custoUnitario;
+            const margem = precoVenda > 0 ? (lucroUn / precoVenda) * 100 : 0;
+
+            document.getElementById('resCustoPuro').innerText = moeda(custoPuro);
+            document.getElementById('resTaxa').innerText = moeda(taxaInvisivel);
+            document.getElementById('resCustoUn').innerText = moeda(custoUnitario);
+            document.getElementById('resLucro').innerText = `${moeda(lucroUn)} (${margem.toFixed(1)}%)`;
+            document.getElementById('resLucro').className = lucroUn >= 0 ? 'font-bold text-emerald-600' : 'font-bold text-rose-600';
+        }
+
+        function renderEditor() {
+            const p = produtoAtual;
+            document.getElementById('painelEditor').innerHTML = `
+                <h2 class="text-lg font-bold text-pink-700 mb-4">${p.id_produto ? 'Editar Ficha Técnica' : 'Novo Doce'}</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nome do Produto</label>
+                        <input type="text" id="prd_nome" value="${p.nome}" placeholder="Ex: Bolo de Caneca" class="w-full border rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Categoria</label>
+                        <input type="text" id="prd_cat" value="${p.categoria}" placeholder="Ex: Bolos" class="w-full border rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Rendimento (un. por receita)</label>
+                        <input type="number" id="prd_rend" min="1" value="${p.rendimento_un || 1}" oninput="recalcularResumoEditor()" class="w-full border rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Preço Estimado de Venda (un.)</label>
+                        <input type="number" step="0.01" id="prd_preco" value="${p.preco_venda || ''}" placeholder="0.00" oninput="recalcularResumoEditor()" class="w-full border border-pink-300 bg-pink-50/40 rounded-lg p-2 text-sm font-bold">
+                    </div>
+                </div>
+
+                <!-- Ingredientes e Embalagens -->
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-sm font-bold text-gray-700">Ingredientes e Embalagens da Receita</h3>
+                    <button type="button" onclick="adicionarLinhaFicha()" class="bg-pink-100 hover:bg-pink-200 text-pink-700 text-xs font-bold px-3 py-1.5 rounded-lg">
+                        + Adicionar Item
+                    </button>
+                </div>
+                <table class="w-full text-left mb-5">
+                    <thead>
+                        <tr class="border-b text-[11px] uppercase text-gray-400">
+                            <th class="py-1">Insumo / Embalagem</th>
+                            <th class="py-1 text-right">Qtd.</th>
+                            <th class="py-1 text-right">Custo</th>
+                            <th class="py-1"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpoFicha"></tbody>
+                </table>
+
+                <!-- Resumo de Custos -->
+                <div class="bg-pink-50 border border-pink-200 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center mb-5">
+                    <div>
+                        <p class="text-[11px] text-gray-500">Insumos</p>
+                        <p id="resCustoPuro" class="font-bold text-gray-700">R$ 0,00</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-gray-500">+10% (Gás/Luz)</p>
+                        <p id="resTaxa" class="font-bold text-gray-700">R$ 0,00</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-gray-500">CMV Unitário</p>
+                        <p id="resCustoUn" class="font-bold text-pink-700">R$ 0,00</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-gray-500">Lucro Estimado</p>
+                        <p id="resLucro" class="font-bold text-emerald-600">R$ 0,00 (0%)</p>
+                    </div>
+                </div>
+
+                <button type="button" onclick="salvarTudo()" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 rounded-xl shadow transition">
+                    Salvar Produto e Ficha Técnica
+                </button>
+            `;
+            renderItensFicha();
+            recalcularResumoEditor();
+        }
+
+        async function salvarTudo() {
+            const nome = document.getElementById('prd_nome').value.trim();
+            if (!nome) { alert('Informe o nome do doce.'); return; }
+
+            setLoading(true);
+            const dataProduto = {
+                id_produto: produtoAtual.id_produto || null,
+                nome,
+                categoria: document.getElementById('prd_cat').value.trim() || 'Doces',
+                rendimento_un: parseFloat(document.getElementById('prd_rend').value) || 1,
+                preco_venda: parseFloat(document.getElementById('prd_preco').value) || 0
+            };
+
+            const resProd = await postAPI({ action: 'saveProduto', data: dataProduto });
+            if (resProd.status !== 'ok') {
+                alert('Erro ao salvar produto.');
+                setLoading(false);
+                return;
+            }
+
+            const idSalvo = resProd.id_produto;
+            const resFicha = await postAPI({ action: 'saveFicha', id_produto: idSalvo, itens: itensFichaEdit });
+            if (resFicha.status !== 'ok') {
+                alert('Produto salvo, mas houve erro ao salvar a ficha técnica.');
+            }
+
+            await carregarDados();
+            selecionarProduto(idSalvo);
+        }
+
+        carregarDados();
+    </script>
+</body>
+</html>
